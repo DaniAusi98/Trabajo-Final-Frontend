@@ -15,6 +15,7 @@ export default function TematicasSelector({ name, control }) {
 
   const {
     field: { value = [], onChange },
+    fieldState: { error },
   } = useController({
     name,
     control,
@@ -71,6 +72,12 @@ export default function TematicasSelector({ name, control }) {
           />
         ))}
       </FormGroup>
+
+      {error && (
+        <Typography color="error" variant="body2">
+          {error.message}
+        </Typography>
+      )}
     </>
   );
 }

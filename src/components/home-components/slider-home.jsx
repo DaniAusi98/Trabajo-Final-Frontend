@@ -96,7 +96,7 @@ export default function HeroCarousel() {
           variant="contained"
           size="large"
           component={Link}
-          to="/visitas"
+          to="/visitanos"
           sx={{ mb: 4 }}
         >
           Reserva tu visita

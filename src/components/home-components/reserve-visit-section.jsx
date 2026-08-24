@@ -34,7 +34,7 @@ export default function BannerReserva() {
             mb: 2,
           }}
         >
-          Agenda tu visita
+          Visitas Grupales
         </Typography>
         <Typography variant="body2">
           Destinada a escuelas y grupos afines
@@ -64,7 +64,7 @@ export default function BannerReserva() {
             color="primary"
             sx={{ fontWeight: "bold" }}
           >
-            Reservala aquí
+            Reserva tu visita
           </Typography>
         </Box>
       </Box>

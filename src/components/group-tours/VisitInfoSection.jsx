@@ -11,8 +11,11 @@ import {
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Link } from "react-router-dom";
+import { useAuth } from "../../auth/auth-ctx";
 
 export default function VisitInfoSection() {
+  const { isAuthenticated } = useAuth();
+
   return (
     <Box
       sx={{
@@ -21,15 +24,47 @@ export default function VisitInfoSection() {
       }}
     >
       <Container maxWidth="lg">
-        <Typography
-          variant="h2"
+        <Box
           sx={{
-            fontWeight: "bold",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 2,
             mb: 3,
+            flexWrap: "wrap",
           }}
         >
-          Visitas
-        </Typography>
+          <Typography
+            variant="h2"
+            sx={{
+              fontWeight: "bold",
+              mb: 0,
+            }}
+          >
+            Visitas
+          </Typography>
+
+          <Button
+            component={Link}
+            to={isAuthenticated ? "/reservations" : "/signIn"}
+            variant="contained"
+            sx={{
+              px: 3,
+              py: 1,
+              borderRadius: 2,
+              fontWeight: "bold",
+              backgroundColor: "primary.main",
+              color: "primary.contrastText",
+              textTransform: "none",
+              boxShadow: 1,
+              "&:hover": {
+                backgroundColor: "primary.dark",
+              },
+            }}
+          >
+            Mis reservas
+          </Button>
+        </Box>
 
         <Typography
           variant="h3"
@@ -304,7 +339,7 @@ export default function VisitInfoSection() {
           <Button
             variant="contained"
             component={Link}
-            to="/formulariovisitas"
+            to={isAuthenticated ? "/visitas" : "/signIn"}
             size="large"
             sx={{
               px: 4,

@@ -20,12 +20,56 @@ export default function NotificationsProvider({ children }) {
     setNotification(null);
   }, []);
 
+  const success = useCallback(
+    (message, options = {}) => {
+      show(message, {
+        ...options,
+        severity: "success",
+      });
+    },
+    [show],
+  );
+
+  const error = useCallback(
+    (message, options = {}) => {
+      show(message, {
+        ...options,
+        severity: "error",
+      });
+    },
+    [show],
+  );
+
+  const warning = useCallback(
+    (message, options = {}) => {
+      show(message, {
+        ...options,
+        severity: "warning",
+      });
+    },
+    [show],
+  );
+
+  const info = useCallback(
+    (message, options = {}) => {
+      show(message, {
+        ...options,
+        severity: "info",
+      });
+    },
+    [show],
+  );
+
   const value = useMemo(
     () => ({
       show,
+      success,
+      error,
+      warning,
+      info,
       close,
     }),
-    [show, close],
+    [show, success, error, warning, info, close],
   );
 
   return (
@@ -36,10 +80,15 @@ export default function NotificationsProvider({ children }) {
         open={!!notification}
         autoHideDuration={notification?.autoHideDuration}
         onClose={close}
+        anchorOrigin={{
+          vertical: "bottom",
+          horizontal: "right",
+        }}
       >
         <Alert
           severity={notification?.severity}
           onClose={close}
+          variant="filled"
           sx={{ width: "100%" }}
         >
           {notification?.message}

@@ -1,9 +1,13 @@
 import * as React from "react";
 import { useForm, Controller } from "react-hook-form";
 import dayjs from "dayjs";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+
 import { useAuth } from "../../auth/auth-ctx";
 import { authService } from "../../lib/auth";
+import useNotifications from "../hooks/Notification/useNotification";
+import { API_URL } from "../../services/api";
+
 import {
   Box,
   Button,
@@ -23,74 +27,80 @@ import {
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import provincesJson from "../../assets/data/provinces-arg.json";
-import departamentosJson from "../../assets/data/departament-arg.json";
-import localidadesJson from "../../assets/data/localities-arg.json";
-import AvailableCalendar from "./interactive-calendar";
+import AvailableCalendar from "./InteractiveCalendar";
 import TematicasSelector from "./TematicasSelector";
-export const Formulario = () => {
+
+export const FormularioVisitasGuiadas = () => {
   const schema = z
     .object({
-      // Validación para Contact la institución
       institucionNombre: z.string().min(3, "Mínimo 3 caracteres"),
+
       institucionTelefono: z
         .string()
         .min(10, "Mínimo 10 caracteres")
         .max(15, "Máximo 15 caracteres"),
-      institucionEmail: z
-        .string()
-        .min(1, "El email es obligatorio")
-        .email("Formato inválido"),
 
-      //validacion para la provincia
+      institucionEmail: z.email("Formato inválido"),
+
       provincia: z.string().min(1, "Seleccione una provincia"),
       departamento: z.string().min(1, "Seleccione un departamento"),
       localidad: z.string().min(1, "Seleccione una localidad"),
+
       esEducativa: z.boolean(),
 
-      nivelEducativo: z.coerce.number().optional(),
+      nivelEducativo: z
+        .string()
+        .optional()
+        .transform((val) =>
+          val === "" || val === undefined ? undefined : Number(val),
+        ),
 
       anioGrado: z.coerce.number().optional(),
+
       cantidadPersonas: z.coerce
-        .number({
-          required_error: "Ingrese la cantidad de personas",
-        })
-        .positive("La edad debe ser mayor a 0")
-        .int("La edad debe ser un número entero")
-        .min(1, "Debe ser mayor a 0"),
+        .number()
+        .positive("La cantidad debe ser mayor a 0")
+        .int("La cantidad debe ser un número entero")
+        .min(10, "Debe ser mayor a 10")
+        .max(50, "Debe ser menor o igual a 50"),
 
       diversidadFuncionalDescripcion: z.string().optional(),
-
       motivoRelacionVisita: z.string().optional(),
-
       observaciones: z.string().optional(),
-      preferredStartDateTime: z.string().min(1, "Seleccione un horario"),
 
+      preferredStartDateTime: z.string().min(1, "Seleccione un horario"),
       preferredEndDateTime: z.string().min(1, "Seleccione un horario"),
+
       tematicasIds: z
-        .array(z.number())
+        .array(z.string())
         .min(1, "Seleccione al menos una temática"),
     })
-    .superRefine((data, ctx) => {
+    .check((ctx) => {
+      const data = ctx.value;
+
       if (data.esEducativa) {
-        if (!data.nivelEducativo) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+        if (data.nivelEducativo === undefined) {
+          ctx.issues.push({
+            code: "custom",
             path: ["nivelEducativo"],
             message: "Seleccione un nivel educativo",
           });
         }
 
         if (!data.anioGrado) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+          ctx.issues.push({
+            code: "custom",
             path: ["anioGrado"],
             message: "Seleccione un año",
           });
         }
       }
     });
+
   const { user } = useAuth();
+  const notifications = useNotifications();
+
+  const calendarRef = useRef(null);
 
   const {
     register,
@@ -111,42 +121,129 @@ export const Formulario = () => {
       provincia: "",
       departamento: "",
       localidad: "",
+
       esEducativa: false,
       nivelEducativo: "",
       anioGrado: "",
+
       cantidadPersonas: "",
       diversidadFuncionalDescripcion: "",
       motivoRelacionVisita: "",
       observaciones: "",
+
       preferredStartDateTime: "",
       preferredEndDateTime: "",
+
       tematicasIds: [],
     },
   });
 
-  const provinciaSeleccionada = watch("provincia");
+  const [provincias, setProvincias] = React.useState([]);
+  const [departamentos, setDepartamentos] = React.useState([]);
+  const [localidades, setLocalidades] = React.useState([]);
 
-  const departamentosFiltrados = departamentosJson.departamentos.filter(
-    (departamento) => departamento.provincia.id === provinciaSeleccionada,
-  );
+  const provinciaSeleccionada = watch("provincia");
   const departamentoSeleccionado = watch("departamento");
 
-  const localidadesFiltradas = localidadesJson.localidades.filter(
-    (localidad) => localidad.departamento.id === departamentoSeleccionado,
-  );
   const esEducativa = watch("esEducativa");
+
   const selectedStart = watch("preferredStartDateTime");
   const selectedEnd = watch("preferredEndDateTime");
+
+  const cargarProvincias = async () => {
+    try {
+      const response = await authService.authenticatedFetch(
+        `${API_URL}/api/v1/Ubicacion/provincias`,
+      );
+
+      if (!response.ok) {
+        throw new Error("Error al cargar provincias");
+      }
+
+      const result = await response.json();
+
+      setProvincias(result.data.items);
+    } catch (error) {
+      console.error(error);
+      notifications.error("No fue posible cargar las provincias.");
+    }
+  };
+
+  useEffect(() => {
+    cargarProvincias();
+  }, []);
+
+  const cargarDepartamentos = async (provinciaId) => {
+    try {
+      const response = await authService.authenticatedFetch(
+        `${API_URL}/api/v1/Ubicacion/provincia/${provinciaId}/departamentos`,
+      );
+
+      if (!response.ok) {
+        throw new Error("Error al cargar departamentos");
+      }
+
+      const result = await response.json();
+
+      setDepartamentos(result.data.items);
+    } catch (error) {
+      console.error(error);
+      notifications.error("No fue posible cargar los departamentos.");
+    }
+  };
+
+  const cargarLocalidades = async (departamentoId) => {
+    try {
+      const response = await authService.authenticatedFetch(
+        `${API_URL}/api/v1/Ubicacion/departamento/${departamentoId}/localidades`,
+      );
+
+      if (!response.ok) {
+        throw new Error("Error al cargar localidades");
+      }
+
+      const result = await response.json();
+
+      setLocalidades(result.data.items);
+    } catch (error) {
+      console.error(error);
+      notifications.error("No fue posible cargar las localidades.");
+    }
+  };
+
+  useEffect(() => {
+    if (!provinciaSeleccionada) {
+      setDepartamentos([]);
+      setLocalidades([]);
+      return;
+    }
+
+    setValue("departamento", "");
+    setValue("localidad", "");
+
+    setLocalidades([]);
+
+    cargarDepartamentos(provinciaSeleccionada);
+  }, [provinciaSeleccionada]);
+
+  useEffect(() => {
+    if (!departamentoSeleccionado) {
+      setLocalidades([]);
+      return;
+    }
+
+    setValue("localidad", "");
+
+    cargarLocalidades(departamentoSeleccionado);
+  }, [departamentoSeleccionado]);
+
   const onSubmit = async (data) => {
     if (!user) {
       return;
     }
-    // payload final para backend
+
     const payload = {
       UsuarioVisitanteId: user.id,
-      // nombreSolicitante: data.nombreSolicitante,
-      //telefonoSolicitante: data.telefonoSolicitante,
-      // emailSolicitante: data.emailSolicitante,
 
       Institucion: data.institucionNombre,
       TelefonoInstitucion: data.institucionTelefono,
@@ -157,24 +254,28 @@ export const Formulario = () => {
       LocalidadInstitucion: data.localidad,
 
       Inicio: data.preferredStartDateTime,
-
       Fin: data.preferredEndDateTime,
 
       NivelEducativo: data.esEducativa ? Number(data.nivelEducativo) : null,
 
       AnioGrado: data.esEducativa ? data.anioGrado : null,
+
       DiversidadFuncionalDescripcion: data.diversidadFuncionalDescripcion,
+
       MotivoRelacionVisita: data.motivoRelacionVisita,
+
       Observaciones: data.observaciones,
+
       CantidadPersonas: data.cantidadPersonas,
 
       TematicasIds: data.tematicasIds,
     };
 
     console.log(payload);
+
     try {
       const response = await authService.authenticatedFetch(
-        "https://localhost:7204/api/v1/VisitasGuiadas",
+        `${API_URL}/api/v1/VisitasGuiadas`,
         {
           method: "POST",
 
@@ -190,11 +291,23 @@ export const Formulario = () => {
         throw new Error("Error al crear la visita");
       }
 
-      const result = await response.json();
+      await response.json();
 
-      console.log(result);
+      // IMPORTANTE:
+      // Primero actualizamos la disponibilidad del calendario.
+      await calendarRef.current?.refreshAvailability();
+
+      notifications.success(
+        "La reserva fue creada correctamente. Revise su correo electrónico para confirmarla.",
+      );
+
+      reset();
+
+      setDepartamentos([]);
+      setLocalidades([]);
     } catch (error) {
       console.error(error);
+      notifications.error("Error al crear la visita.");
     }
   };
 
@@ -205,6 +318,7 @@ export const Formulario = () => {
         (data) => {
           console.log("SUBMIT OK");
           console.log(data);
+
           onSubmit(data);
         },
         (errors) => {
@@ -221,38 +335,38 @@ export const Formulario = () => {
         p: 4,
       }}
     >
-      <Typography variant="h4">
+      <Typography variant="h4" sx={{ textAlign: "center", width: "100%" }}>
         Formulario de Reserva de Visita Guiada
       </Typography>
-      <Typography variant="subtitle1">
+
+      <Typography
+        variant="subtitle1"
+        sx={{ textAlign: "center", width: "100%" }}
+      >
         Complete el formulario para solicitar una visita guiada
       </Typography>
 
-      {/* Campos para Contact el solicitante ----------------------------------------------------------------------*/}
       <FormControl fullWidth margin="normal">
         <FormLabel sx={{ mb: 1 }}>Nombre del solicitante</FormLabel>
+
         <TextField fullWidth value={user?.nombre ?? ""} disabled />
       </FormControl>
+
       <FormControl fullWidth margin="normal">
         <FormLabel sx={{ mb: 1 }}>Apellido del solicitante</FormLabel>
+
         <TextField fullWidth value={user?.apellido ?? ""} disabled />
       </FormControl>
+
       <FormControl fullWidth margin="normal">
         <FormLabel sx={{ mb: 1 }}>Email del solicitante</FormLabel>
+
         <TextField fullWidth value={user?.email ?? ""} disabled />
       </FormControl>
 
-      {/*<TextField
-        label="Teléfono"
-        fullWidth
-        error={!!errors.telefonoSolicitante}
-        helperText={errors.telefonoSolicitante?.message}
-        {...register("telefonoSolicitante")}
-      />*/}
-
-      {/* Campos para Contact la institución----------------------------------------------------------------- */}
       <FormControl fullWidth margin="normal">
         <FormLabel sx={{ mb: 1 }}>Nombre de la institución</FormLabel>
+
         <TextField
           fullWidth
           error={!!errors.institucionNombre}
@@ -260,8 +374,10 @@ export const Formulario = () => {
           {...register("institucionNombre")}
         />
       </FormControl>
+
       <FormControl fullWidth margin="normal">
         <FormLabel sx={{ mb: 1 }}>Email de la institución</FormLabel>
+
         <TextField
           fullWidth
           error={!!errors.institucionEmail}
@@ -269,8 +385,10 @@ export const Formulario = () => {
           {...register("institucionEmail")}
         />
       </FormControl>
+
       <FormControl fullWidth margin="normal">
         <FormLabel sx={{ mb: 1 }}>Teléfono de la institución</FormLabel>
+
         <TextField
           fullWidth
           error={!!errors.institucionTelefono}
@@ -278,7 +396,7 @@ export const Formulario = () => {
           {...register("institucionTelefono")}
         />
       </FormControl>
-      {/* Campo para seleccionar provincia -----------------------------------------------------------------------*/}
+
       <Controller
         name="provincia"
         control={control}
@@ -291,8 +409,8 @@ export const Formulario = () => {
                 <em>Seleccione</em>
               </MenuItem>
 
-              {provincesJson.provincias.map((provincia) => (
-                <MenuItem key={provincia.id} value={provincia.id}>
+              {provincias.map((provincia) => (
+                <MenuItem key={provincia.id} value={String(provincia.id)}>
                   {provincia.nombre}
                 </MenuItem>
               ))}
@@ -302,6 +420,7 @@ export const Formulario = () => {
           </FormControl>
         )}
       />
+
       <Controller
         name="departamento"
         control={control}
@@ -318,8 +437,8 @@ export const Formulario = () => {
                 <em>Seleccione</em>
               </MenuItem>
 
-              {departamentosFiltrados.map((departamento) => (
-                <MenuItem key={departamento.id} value={departamento.id}>
+              {departamentos.map((departamento) => (
+                <MenuItem key={departamento.id} value={String(departamento.id)}>
                   {departamento.nombre}
                 </MenuItem>
               ))}
@@ -329,6 +448,7 @@ export const Formulario = () => {
           </FormControl>
         )}
       />
+
       <Controller
         name="localidad"
         control={control}
@@ -345,8 +465,8 @@ export const Formulario = () => {
                 <em>Seleccione</em>
               </MenuItem>
 
-              {localidadesFiltradas.map((localidad) => (
-                <MenuItem key={localidad.id} value={localidad.id}>
+              {localidades.map((localidad) => (
+                <MenuItem key={localidad.id} value={String(localidad.id)}>
                   {localidad.nombre}
                 </MenuItem>
               ))}
@@ -356,6 +476,7 @@ export const Formulario = () => {
           </FormControl>
         )}
       />
+
       <Controller
         name="esEducativa"
         control={control}
@@ -375,31 +496,42 @@ export const Formulario = () => {
           </FormControl>
         )}
       />
+
       <Controller
         name="nivelEducativo"
         control={control}
         render={({ field }) => (
           <FormControl fullWidth error={!!errors.nivelEducativo}>
-            <InputLabel>Nivel educativo</InputLabel>
+            <InputLabel id="nivel-educativo-label">Nivel educativo</InputLabel>
 
-            <Select {...field} label="Nivel educativo" disabled={!esEducativa}>
+            <Select
+              {...field}
+              label="Nivel educativo"
+              disabled={!esEducativa}
+              value={field.value ?? ""}
+            >
               <MenuItem value="">
                 <em>Seleccione</em>
               </MenuItem>
 
-              <MenuItem value="0">Inicial</MenuItem>
+              <MenuItem value="0">Nivel Inicial</MenuItem>
 
-              <MenuItem value="1">Primario</MenuItem>
+              <MenuItem value="1">Nivel Primario</MenuItem>
 
-              <MenuItem value="2">Secundario</MenuItem>
+              <MenuItem value="2">Nivel Secundario</MenuItem>
 
-              <MenuItem value="3">Superior</MenuItem>
+              <MenuItem value="3">Nivel Superior No Universitario</MenuItem>
+
+              <MenuItem value="4">Nivel Superior Universitario</MenuItem>
+
+              <MenuItem value="5">Otro</MenuItem>
             </Select>
 
             <FormHelperText>{errors.nivelEducativo?.message}</FormHelperText>
           </FormControl>
         )}
       />
+
       <Controller
         name="anioGrado"
         control={control}
@@ -423,8 +555,10 @@ export const Formulario = () => {
           </FormControl>
         )}
       />
+
       <FormControl fullWidth margin="normal">
         <FormLabel sx={{ mb: 1 }}>Cantidad de personas</FormLabel>
+
         <TextField
           type="number"
           fullWidth
@@ -436,8 +570,11 @@ export const Formulario = () => {
 
       <FormControl fullWidth margin="normal">
         <FormLabel sx={{ mb: 1 }}>
-          Descripción de diversidad funcional
+          ¿Existen personas con diversidad funcional en el grupo?
+          <br />
+          En caso afirmativo, describa brevemente.
         </FormLabel>
+
         <TextField
           multiline
           rows={4}
@@ -449,7 +586,12 @@ export const Formulario = () => {
       </FormControl>
 
       <FormControl fullWidth margin="normal">
-        <FormLabel sx={{ mb: 1 }}>Motivo de la visita</FormLabel>
+        <FormLabel sx={{ mb: 1 }}>
+          ¿La visita se encuentra vinculada a un proyecto aulico?
+          <br />
+          Describa brevemente
+        </FormLabel>
+
         <TextField
           multiline
           rows={4}
@@ -459,8 +601,10 @@ export const Formulario = () => {
           {...register("motivoRelacionVisita")}
         />
       </FormControl>
+
       <FormControl fullWidth margin="normal">
         <FormLabel sx={{ mb: 1 }}>Observaciones</FormLabel>
+
         <TextField
           multiline
           rows={4}
@@ -470,15 +614,20 @@ export const Formulario = () => {
           {...register("observaciones")}
         />
       </FormControl>
+
       <TematicasSelector name="tematicasIds" control={control} />
+
       <AvailableCalendar
+        ref={calendarRef}
         selectedStart={selectedStart}
         onTimeSelect={(inicio, fin) => {
           setValue("preferredStartDateTime", inicio || "", {
             shouldValidate: true,
           });
 
-          setValue("preferredEndDateTime", fin || "", { shouldValidate: true });
+          setValue("preferredEndDateTime", fin || "", {
+            shouldValidate: true,
+          });
         }}
       />
 
@@ -495,6 +644,7 @@ export const Formulario = () => {
           {errors.preferredStartDateTime.message}
         </Typography>
       )}
+
       {errors.preferredEndDateTime && (
         <Typography color="error">
           {errors.preferredEndDateTime.message}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import dayjs from "dayjs";
 
 import { DateCalendar } from "@mui/x-date-pickers/DateCalendar";
@@ -12,10 +12,9 @@ import {
   Typography,
 } from "@mui/material";
 
-export default function AvailableCalendar({ selectedStart, onTimeSelect }) {
+const AvailableCalendar = forwardRef(({ selectedStart, onTimeSelect }, ref) => {
   const [availableTimes, setAvailableTimes] = useState([]);
   const [selectedDate, setSelectedDate] = useState(null);
-
   const [loading, setLoading] = useState(false);
 
   // =========================
@@ -27,7 +26,6 @@ export default function AvailableCalendar({ selectedStart, onTimeSelect }) {
 
     try {
       const fechaDesde = monthDate.startOf("month").format("YYYY-MM-DD");
-
       const fechaHasta = monthDate.endOf("month").format("YYYY-MM-DD");
 
       const res = await fetch(
@@ -43,12 +41,25 @@ export default function AvailableCalendar({ selectedStart, onTimeSelect }) {
       }
     } catch (err) {
       console.error("Error fetching available times:", err);
-
       setAvailableTimes([]);
     } finally {
       setLoading(false);
     }
   };
+
+  // =========================
+  // REFRESH DESDE EL PADRE
+  // =========================
+
+  useImperativeHandle(ref, () => ({
+    refreshAvailability: () => {
+      // Si hay una fecha seleccionada, refrescamos su mes.
+      // Si no, refrescamos el mes actual.
+      const monthDate = selectedDate ? dayjs(selectedDate) : dayjs();
+
+      return fetchAvailableTimes(monthDate);
+    },
+  }));
 
   // =========================
   // CARGA INICIAL
@@ -63,7 +74,7 @@ export default function AvailableCalendar({ selectedStart, onTimeSelect }) {
   // =========================
 
   const availableTurns = availableTimes.filter(
-    (x) => x.estadoTurno === "Disponible" && x.capacidadDisponible > 0,
+    (x) => x.estadoTurno === "Disponible" && x.cuposDisponibles > 0,
   );
 
   // =========================
@@ -86,6 +97,10 @@ export default function AvailableCalendar({ selectedStart, onTimeSelect }) {
 
   return (
     <Box>
+      {/* =========================
+          CALENDARIO
+      ========================= */}
+
       <Card>
         <CardContent>
           <DateCalendar
@@ -109,6 +124,8 @@ export default function AvailableCalendar({ selectedStart, onTimeSelect }) {
               const formatted = dayjs(newValue).format("YYYY-MM-DD");
 
               setSelectedDate(formatted);
+
+              onTimeSelect(null, null);
             }}
           />
         </CardContent>
@@ -131,16 +148,11 @@ export default function AvailableCalendar({ selectedStart, onTimeSelect }) {
               </Box>
             ) : slotsForSelectedDate.length > 0 ? (
               <Box
-                display="grid"
                 sx={{
-                  display: "grid",
-                  gridTemplateColumns: {
-                    xs: "1fr",
-                    sm: "1fr 1fr",
-                    md: "1fr 1fr 1fr",
-                  },
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 1,
                 }}
-                gap={2}
               >
                 {slotsForSelectedDate.map((slot, index) => {
                   const startTime = dayjs(slot.horarioTurno.inicio).format(
@@ -163,22 +175,28 @@ export default function AvailableCalendar({ selectedStart, onTimeSelect }) {
                       }
                       sx={{
                         p: 2,
+                        width: "100%",
                         display: "flex",
-                        flexDirection: "column",
-                        alignItems: "flex-start",
+                        justifyContent: "flex-start",
+                        textTransform: "none",
                       }}
                     >
-                      <Typography fontWeight="bold">
-                        {startTime} - {endTime}
-                      </Typography>
+                      <Box
+                        sx={{
+                          width: "100%",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                        }}
+                      >
+                        <Typography fontWeight="bold">
+                          {startTime} - {endTime}
+                        </Typography>
 
-                      <Typography variant="body2">
-                        Capacidad máxima: {slot.capacidadMaxima}
-                      </Typography>
-
-                      <Typography variant="body2">
-                        Disponibles: {slot.capacidadDisponible}
-                      </Typography>
+                        <Typography variant="body2">
+                          Max. Personas: {slot.cuposDisponibles}
+                        </Typography>
+                      </Box>
                     </Button>
                   );
                 })}
@@ -193,4 +211,6 @@ export default function AvailableCalendar({ selectedStart, onTimeSelect }) {
       )}
     </Box>
   );
-}
+});
+
+export default AvailableCalendar;

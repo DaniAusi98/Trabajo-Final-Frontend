@@ -8,14 +8,21 @@ class AuthService {
     this.userKey = "auth_user";
   }
 
+  // ==========================
   // LOGIN
+  // ==========================
   async login(email, password) {
     const response = await fetch(
       `${this.baseUrl}/api/v1/UsuarioVisitante/login`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          password,
+        }),
       },
     );
 
@@ -39,7 +46,9 @@ class AuthService {
     return data;
   }
 
+  // ==========================
   // REGISTER
+  // ==========================
   async register(data) {
     const payload = {
       Nombre: data.firstName,
@@ -54,7 +63,9 @@ class AuthService {
       `${this.baseUrl}/api/v1/UsuarioVisitante/register`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(payload),
       },
     );
@@ -66,23 +77,29 @@ class AuthService {
     return await response.json();
   }
 
+  // ==========================
   // CURRENT USER
+  // ==========================
   async getCurrentUser() {
-    const token = this.getToken();
-
-    if (!token) return null;
+    if (!this.isAuthenticated()) {
+      this.logout();
+      return null;
+    }
 
     try {
       const response = await fetch(
         `${this.baseUrl}/api/v1/UsuarioVisitante/me`,
         {
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${this.getToken()}`,
           },
         },
       );
 
-      if (!response.ok) return null;
+      if (!response.ok) {
+        this.logout();
+        return null;
+      }
 
       const result = await response.json();
 
@@ -92,71 +109,129 @@ class AuthService {
 
       return user;
     } catch {
+      this.logout();
       return null;
     }
   }
 
-  logout() {
-    localStorage.removeItem(this.tokenKey);
-    localStorage.removeItem(this.userKey);
-  }
-
+  // ==========================
+  // TOKEN
+  // ==========================
   getToken() {
-    return localStorage.getItem(this.tokenKey);
+    const token = localStorage.getItem(this.tokenKey);
+
+    if (!token) return null;
+
+    if (!this.isAuthenticated()) {
+      this.logout();
+      return null;
+    }
+
+    return token;
   }
 
-  getUser() {
-    const userStr = localStorage.getItem(this.userKey);
-
-    return userStr ? JSON.parse(userStr) : null;
-  }
-
-  getRole() {
-    const user = this.getUser();
-
-    return user?.role;
-  }
   setToken(token) {
     localStorage.setItem(this.tokenKey, token);
+  }
+
+  // ==========================
+  // USER
+  // ==========================
+  getUser() {
+    if (!this.isAuthenticated()) {
+      this.logout();
+      return null;
+    }
+
+    const userStr = localStorage.getItem(this.userKey);
+
+    if (!userStr) return null;
+
+    try {
+      return JSON.parse(userStr);
+    } catch {
+      this.logout();
+      return null;
+    }
   }
 
   setUser(user) {
     localStorage.setItem(this.userKey, JSON.stringify(user));
   }
 
-  isAuthenticated() {
-    const token = this.getToken();
+  // ==========================
+  // ROLES
+  // ==========================
+  getRoles() {
+    return this.getUser()?.roles ?? [];
+  }
 
-    if (!token) return false;
+  getRole() {
+    return this.getRoles()[0] ?? null;
+  }
+
+  hasRole(role) {
+    return this.getRoles().includes(role);
+  }
+
+  // ==========================
+  // LOGOUT
+  // ==========================
+  logout() {
+    localStorage.removeItem(this.tokenKey);
+    localStorage.removeItem(this.userKey);
+  }
+
+  // ==========================
+  // AUTH
+  // ==========================
+  isAuthenticated() {
+    const token = localStorage.getItem(this.tokenKey);
+
+    if (!token) {
+      return false;
+    }
 
     try {
-      let base64 = token.split(".")[1];
+      const parts = token.split(".");
 
-      if (!base64) return false;
-
-      base64 = base64.replace(/-/g, "+").replace(/_/g, "/");
-
-      while (base64.length % 4 !== 0) {
-        base64 += "=";
+      if (parts.length !== 3) {
+        return false;
       }
 
-      const payload = JSON.parse(atob(base64));
+      let payload = parts[1];
 
-      if (!payload.exp) return false;
+      payload = payload.replace(/-/g, "+").replace(/_/g, "/");
 
-      return payload.exp > Date.now() / 1000;
+      while (payload.length % 4 !== 0) {
+        payload += "=";
+      }
+
+      const decoded = JSON.parse(atob(payload));
+
+      if (!decoded.exp) {
+        return false;
+      }
+
+      return decoded.exp > Math.floor(Date.now() / 1000);
     } catch {
       return false;
     }
   }
 
+  // ==========================
+  // FETCH AUTENTICADO
+  // ==========================
   async authenticatedFetch(url, options = {}) {
     const token = this.getToken();
 
     const headers = {
-      "Content-Type": "application/json",
       ...(options.headers || {}),
     };
+
+    if (!(options.body instanceof FormData)) {
+      headers["Content-Type"] = "application/json";
+    }
 
     if (token) {
       headers.Authorization = `Bearer ${token}`;
@@ -169,7 +244,10 @@ class AuthService {
 
     if (response.status === 401) {
       this.logout();
-      window.location.href = "/login";
+
+      if (window.location.pathname !== "/signIn") {
+        window.location.href = "/signIn";
+      }
     }
 
     return response;

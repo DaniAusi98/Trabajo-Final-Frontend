@@ -29,8 +29,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import provincesJson from "../../assets/data/provinces-arg.json";
 import departamentosJson from "../../assets/data/departament-arg.json";
 import localidadesJson from "../../assets/data/localities-arg.json";
-import AvailableCalendar from "../guidedtour-components/interactive-calendar";
-import TematicasSelector from "../guidedtour-components/TematicasSelector";
+import AvailableCalendar from "../group-tours/InteractiveCalendar";
+import TematicasSelector from "../group-tours/TematicasSelector";
 export const ReprogramGuidedTour = () => {
   const schema = z
     .object({

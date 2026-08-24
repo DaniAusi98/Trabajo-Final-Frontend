@@ -20,18 +20,16 @@ import NotificationsProvider from "./components/hooks/Notification/NotificationP
 import theme from "./theme/theme";
 
 createRoot(document.getElementById("root")).render(
-  <StrictMode>
-    <ThemeProvider theme={theme}>
-      <LocalizationProvider dateAdapter={AdapterDayjs}>
-        <CssBaseline />
-        <AuthProvider>
-          <NotificationsProvider>
-            <DialogsProvider>
-              <App />
-            </DialogsProvider>
-          </NotificationsProvider>
-        </AuthProvider>
-      </LocalizationProvider>
-    </ThemeProvider>
-  </StrictMode>,
+  <ThemeProvider theme={theme}>
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
+      <CssBaseline />
+      <AuthProvider>
+        <NotificationsProvider>
+          <DialogsProvider>
+            <App />
+          </DialogsProvider>
+        </NotificationsProvider>
+      </AuthProvider>
+    </LocalizationProvider>
+  </ThemeProvider>,
 );

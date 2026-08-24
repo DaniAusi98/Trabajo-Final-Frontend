@@ -3,6 +3,7 @@ import React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { styled } from "@mui/material/styles";
+
 import {
   Box,
   Button,
@@ -15,11 +16,15 @@ import {
   Checkbox,
   FormControlLabel,
 } from "@mui/material";
-import { useForm, Controller } from "react-hook-form";
+
+import { useForm } from "react-hook-form";
 import ForgotPassword from "./forgot-password";
-import { Link as RouterLink } from "react-router-dom";
+
+import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
+
 import MuiCard from "@mui/material/Card";
 import { useAuth } from "../../auth/auth-ctx";
+
 const SignInContainer = styled(Stack)(({ theme }) => ({
   minHeight: "100vh",
   justifyContent: "center",
@@ -31,6 +36,7 @@ const SignInContainer = styled(Stack)(({ theme }) => ({
     padding: theme.spacing(4),
   },
 }));
+
 export const SignInCard = styled(MuiCard)({
   width: "100%",
   maxWidth: 450,
@@ -39,6 +45,7 @@ export const SignInCard = styled(MuiCard)({
   flexDirection: "column",
   gap: 16,
 });
+
 const signInSchema = z.object({
   email: z.string().email("Email inválido"),
   password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres"),
@@ -46,6 +53,10 @@ const signInSchema = z.object({
 
 export const SignIn = () => {
   const { login: loginUser } = useAuth();
+
+  // Para saber a dónde volver después del login
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const {
     register,
@@ -58,8 +69,10 @@ export const SignIn = () => {
       password: "",
     },
   });
+
   const [loading, setLoading] = React.useState(false);
   const [open, setOpen] = React.useState(false);
+
   const handleClickOpen = () => {
     setOpen(true);
   };
@@ -72,7 +85,16 @@ export const SignIn = () => {
     try {
       setLoading(true);
 
+      console.log("ANTES DEL LOGIN:", location);
+      console.log("RUTA A LA QUE DEBERÍA VOLVER:", location.state?.from);
+
       await loginUser(data.email, data.password);
+
+      const from = location.state?.from || "/";
+
+      console.log("DESPUÉS DEL LOGIN:", from);
+
+      navigate(from, { replace: true });
     } catch (error) {
       console.error(error);
     } finally {
@@ -89,6 +111,7 @@ export const SignIn = () => {
         <Typography variant="h5" align="center" gutterBottom>
           Iniciar Sesión
         </Typography>
+
         <Box
           component="form"
           onSubmit={handleSubmit(onSubmit)}
@@ -102,6 +125,7 @@ export const SignIn = () => {
         >
           <FormControl fullWidth margin="normal">
             <FormLabel>Email</FormLabel>
+
             <TextField
               {...register("email")}
               type="email"
@@ -116,8 +140,10 @@ export const SignIn = () => {
               variant="outlined"
             />
           </FormControl>
+
           <FormControl fullWidth margin="normal">
             <FormLabel>Contraseña</FormLabel>
+
             <TextField
               {...register("password")}
               type="password"
@@ -137,6 +163,7 @@ export const SignIn = () => {
             control={<Checkbox value="remember" color="primary" />}
             label="Remember me"
           />
+
           <ForgotPassword open={open} handleClose={handleClose} />
 
           <Button
@@ -148,6 +175,7 @@ export const SignIn = () => {
           >
             {loading ? "Iniciando sesión..." : "Iniciar sesión"}
           </Button>
+
           <Link
             component="button"
             type="button"
@@ -158,26 +186,6 @@ export const SignIn = () => {
             Forgot your password?
           </Link>
         </Box>
-        {/*<Divider>or</Divider>
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <Button
-            fullWidth
-            variant="outlined"
-            onClick={() => alert("Sign in with Google")}
-            startIcon={<GoogleIcon />}
-          >
-            Sign in with Google
-          </Button>
-          <Button
-            fullWidth
-            variant="outlined"
-            onClick={() => alert("Sign in with Facebook")}
-            startIcon={<FacebookIcon />}
-          >
-            Sign in with Facebook
-          </Button>
-          </Box>
-            */}
 
         <Typography sx={{ textAlign: "center" }}>
           Don&apos;t have an account?{" "}

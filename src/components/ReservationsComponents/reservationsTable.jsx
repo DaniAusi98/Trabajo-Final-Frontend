@@ -1,8 +1,10 @@
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { authService } from "../../lib/auth";
+import { API_URL } from "../../services/api";
 import useDialogs from "../hooks/useDialogs";
 import useNotifications from "../hooks/Notification/useNotification";
+
 import {
   Alert,
   Box,
@@ -15,9 +17,9 @@ import {
 
 import AddIcon from "@mui/icons-material/Add";
 import RefreshIcon from "@mui/icons-material/Refresh";
-import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EventRepeatIcon from "@mui/icons-material/EventRepeat";
+
 import { DataGrid, GridActionsCellItem } from "@mui/x-data-grid";
 
 export default function ReservationsList() {
@@ -26,6 +28,7 @@ export default function ReservationsList() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
   const dialogs = useDialogs();
   const notifications = useNotifications();
 
@@ -35,7 +38,7 @@ export default function ReservationsList() {
       setError(null);
 
       const response = await authService.authenticatedFetch(
-        "https://localhost:7204/api/v1/VisitasGuiadas/reservations",
+        `${API_URL}/api/v1/VisitasGuiadas/reservations`,
         {
           method: "GET",
         },
@@ -55,10 +58,11 @@ export default function ReservationsList() {
       setLoading(false);
     }
   }, []);
+
   async function confirmCancel(id) {
     try {
       const response = await authService.authenticatedFetch(
-        `https://localhost:7204/api/v1/VisitasGuiadas/${id}/cancel`,
+        `${API_URL}/api/v1/VisitasGuiadas/${id}/cancel`,
         {
           method: "PUT",
         },
@@ -67,6 +71,7 @@ export default function ReservationsList() {
       if (!response.ok) {
         throw new Error("No se pudo cancelar la reserva");
       }
+
       notifications.show("Reserva cancelada correctamente", {
         severity: "success",
       });
@@ -97,10 +102,6 @@ export default function ReservationsList() {
     navigate(`/reservations/${params.row.id}`);
   };
 
-  const handleEdit = (row) => {
-    navigate(`/reservations/${row.id}/edit`);
-  };
-
   const handleCancel = async (row) => {
     const confirmed = await dialogs.confirm(
       "¿Está seguro que desea cancelar esta reserva?",
@@ -116,6 +117,7 @@ export default function ReservationsList() {
 
     await confirmCancel(row.id);
   };
+
   const handleReprogram = (row) => {
     navigate(`/reservations/${row.id}/reprogram`);
   };
@@ -177,19 +179,9 @@ export default function ReservationsList() {
     {
       field: "actions",
       type: "actions",
-      width: 100,
+      width: 140,
       getActions: ({ row }) => {
-        const actions = [
-          <GridActionsCellItem
-            key="edit"
-            icon={<EditIcon />}
-            label="Editar"
-            onClick={(event) => {
-              event.stopPropagation();
-              handleEdit(row);
-            }}
-          />,
-        ];
+        const actions = [];
 
         if (row.estadoConfirmacion !== "Cancelada") {
           actions.push(
@@ -204,20 +196,24 @@ export default function ReservationsList() {
             />,
           );
         }
-        <GridActionsCellItem
-          key="reprogram"
-          icon={<EventRepeatIcon />}
-          label="Reprogramar"
-          onClick={(event) => {
-            event.stopPropagation();
-            handleReprogram(row);
-          }}
-        />;
+
+        actions.push(
+          <GridActionsCellItem
+            key="reprogram"
+            icon={<EventRepeatIcon />}
+            label="Reprogramar"
+            onClick={(event) => {
+              event.stopPropagation();
+              handleReprogram(row);
+            }}
+          />,
+        );
 
         return actions;
       },
     },
   ];
+
   return (
     <Stack spacing={3}>
       <Box

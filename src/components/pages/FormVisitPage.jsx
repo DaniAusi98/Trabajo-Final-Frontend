@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Box,
   Container,
   Grid,
   Card,
@@ -8,23 +7,59 @@ import {
   CardMedia,
   Typography,
   Button,
+  Box,
 } from "@mui/material";
+import { Link } from "react-router-dom";
 
-import { Formulario } from "../guidedtour-components/form-prueba-rhf";
+import { useAuth } from "../../auth/auth-ctx";
 
 export const FormVisitPage = () => {
+  const { isAuthenticated } = useAuth();
+
   return (
     <Container maxWidth="lg">
-      <Typography
-        variant="h2"
+      <Box
         sx={{
-          fontWeight: "bold",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 2,
           mb: 3,
           mt: 4,
+          flexWrap: "wrap",
         }}
       >
-        Visitas
-      </Typography>
+        <Typography
+          variant="h2"
+          sx={{
+            fontWeight: "bold",
+            mb: 0,
+          }}
+        >
+          Visitas
+        </Typography>
+
+        <Button
+          component={Link}
+          to={isAuthenticated ? "/reservations" : "/signIn"}
+          variant="contained"
+          sx={{
+            px: 3,
+            py: 1,
+            borderRadius: 2,
+            fontWeight: "bold",
+            backgroundColor: "primary.main",
+            color: "primary.contrastText",
+            textTransform: "none",
+            boxShadow: 1,
+            "&:hover": {
+              backgroundColor: "primary.dark",
+            },
+          }}
+        >
+          Mis reservas
+        </Button>
+      </Box>
 
       <Typography
         sx={{
@@ -33,10 +68,11 @@ export const FormVisitPage = () => {
         }}
       >
         Para visitar la exhibición permanente y la sala de muestras temporales,
-        seleccioná el tipo de recorrido que deseás realizar. Podés visitar el
-        museo de forma autónoma o solicitar una visita grupal guiada, destinada
-        a instituciones educativas y otros grupos.
+        seleccioná el tipo de visita que deseás realizar. Podés visitar el museo
+        de forma autónoma o solicitar una visita grupal guiada, destinada a
+        instituciones educativas y otros grupos.
       </Typography>
+
       <Grid container spacing={4}>
         <Grid size={{ xs: 12, md: 6 }}>
           <Card
@@ -60,7 +96,12 @@ export const FormVisitPage = () => {
                 Recorridos acompañados por el Área Educación del museo.
               </Typography>
 
-              <Button variant="contained" sx={{ borderRadius: 1 }}>
+              <Button
+                component={Link}
+                to="/visitas/guiada"
+                variant="contained"
+                sx={{ borderRadius: 1 }}
+              >
                 Seleccionar
               </Button>
             </CardContent>
@@ -89,14 +130,18 @@ export const FormVisitPage = () => {
                 Recorridos libres para grupos sin acompañamiento educativo.
               </Typography>
 
-              <Button variant="contained" sx={{ borderRadius: 1 }}>
+              <Button
+                component={Link}
+                to="/visitas/autoguiada"
+                variant="contained"
+                sx={{ borderRadius: 1 }}
+              >
                 Seleccionar
               </Button>
             </CardContent>
           </Card>
         </Grid>
       </Grid>
-      <Formulario />
     </Container>
   );
 };
