@@ -1,5 +1,5 @@
 import { Container, Stack } from "@mui/material";
-import { ReprogramGuidedTour } from "../Reservationscomponents/GuidedTourReprogram";
+import { ReprogramGuidedTour } from "../group-tours/reservationsComponents/GuidedTourReprogram";
 
 export default function ReprogramPage() {
   return (

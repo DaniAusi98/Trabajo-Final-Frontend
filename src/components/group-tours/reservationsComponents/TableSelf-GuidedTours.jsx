@@ -1,9 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { authService } from "../../lib/auth";
-import { API_URL } from "../../services/api";
-import useDialogs from "../hooks/useDialogs";
-import useNotifications from "../hooks/Notification/useNotification";
+import { authService } from "../../../lib/auth";
+import { API_URL } from "../../../services/api";
+import useDialogs from "../../hooks/useDialogs";
+import useNotifications from "../../hooks/Notification/useNotification";
 
 import {
   Alert,
@@ -22,7 +22,7 @@ import EventRepeatIcon from "@mui/icons-material/EventRepeat";
 
 import { DataGrid, GridActionsCellItem } from "@mui/x-data-grid";
 
-export default function ReservationsList() {
+export default function SelfGuidedReservationsList() {
   const navigate = useNavigate();
 
   const [rows, setRows] = useState([]);
@@ -38,7 +38,7 @@ export default function ReservationsList() {
       setError(null);
 
       const response = await authService.authenticatedFetch(
-        `${API_URL}/api/v1/VisitasGuiadas/reservations`,
+        `${API_URL}/api/v1/VisitaAutoguiada/reservations`,
         {
           method: "GET",
         },
@@ -77,7 +77,9 @@ export default function ReservationsList() {
       });
 
       await loadReservations();
-    } catch {
+    } catch (error) {
+      console.error(error);
+
       notifications.show("No se pudo cancelar la reserva", {
         severity: "error",
       });
@@ -99,10 +101,20 @@ export default function ReservationsList() {
   };
 
   const handleRowClick = (params) => {
-    navigate(`/reservations/${params.row.id}`);
+    navigate(`/reservations/${params.row.id}/self-guided`);
   };
 
   const handleCancel = async (row) => {
+    // Protección extra en frontend.
+    // Una reserva cancelada no puede volver a cancelarse.
+    if (row.estado === "Cancelada") {
+      notifications.show("La reserva ya está cancelada", {
+        severity: "warning",
+      });
+
+      return;
+    }
+
     const confirmed = await dialogs.confirm(
       "¿Está seguro que desea cancelar esta reserva?",
       {
@@ -119,33 +131,19 @@ export default function ReservationsList() {
   };
 
   const handleReprogram = (row) => {
+    // Una reserva cancelada no puede reprogramarse.
+    if (row.estado === "Cancelada") {
+      notifications.show("No se puede reprogramar una reserva cancelada", {
+        severity: "warning",
+      });
+
+      return;
+    }
+
     navigate(`/reservations/${row.id}/reprogram`);
   };
 
   const columns = [
-    {
-      field: "institucion",
-      headerName: "Institución",
-      flex: 1.5,
-      minWidth: 240,
-    },
-    {
-      field: "nivelCurso",
-      headerName: "Nivel",
-      width: 130,
-    },
-    {
-      field: "anioCurso",
-      headerName: "Año",
-      width: 90,
-      type: "number",
-    },
-    {
-      field: "cantidadPersonas",
-      headerName: "Personas",
-      width: 110,
-      type: "number",
-    },
     {
       field: "fecha",
       headerName: "Fecha",
@@ -156,6 +154,7 @@ export default function ReservationsList() {
         return fecha.toLocaleDateString("es-AR");
       },
     },
+
     {
       field: "horario",
       headerName: "Horario",
@@ -176,14 +175,39 @@ export default function ReservationsList() {
         return `${inicio} - ${fin}`;
       },
     },
+
+    {
+      field: "institucion",
+      headerName: "Institución",
+      flex: 1.5,
+      minWidth: 200,
+    },
+    {
+      field: "cantidadPersonas",
+      headerName: "Personas",
+      width: 100,
+      type: "number",
+    },
+
+    {
+      field: "estadoConfirmacion",
+      headerName: "Confirmación",
+      width: 180,
+    },
+
     {
       field: "actions",
       type: "actions",
-      width: 140,
+      width: 100,
+
       getActions: ({ row }) => {
         const actions = [];
 
-        if (row.estadoConfirmacion !== "Cancelada") {
+        // --------------------------------------------------
+        // CANCELAR
+        // --------------------------------------------------
+        // Solo mostramos cancelar si NO está cancelada.
+        if (row.estado !== "Cancelada") {
           actions.push(
             <GridActionsCellItem
               key="cancel"
@@ -197,17 +221,23 @@ export default function ReservationsList() {
           );
         }
 
-        actions.push(
-          <GridActionsCellItem
-            key="reprogram"
-            icon={<EventRepeatIcon />}
-            label="Reprogramar"
-            onClick={(event) => {
-              event.stopPropagation();
-              handleReprogram(row);
-            }}
-          />,
-        );
+        // --------------------------------------------------
+        // REPROGRAMAR
+        // --------------------------------------------------
+        // Solo mostramos reprogramar si NO está cancelada.
+        if (row.estado !== "Cancelada") {
+          actions.push(
+            <GridActionsCellItem
+              key="reprogram"
+              icon={<EventRepeatIcon />}
+              label="Reprogramar"
+              onClick={(event) => {
+                event.stopPropagation();
+                handleReprogram(row);
+              }}
+            />,
+          );
+        }
 
         return actions;
       },

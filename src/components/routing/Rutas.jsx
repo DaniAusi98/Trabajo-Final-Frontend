@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom"; // <--- Cambié Navigate por Outlet
+import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
 import { GuidedTourPage } from "../pages/GuidedTourFormPage";
 import { SelfGuidedTourPage } from "../pages/SelfGuidedTourPage";
 import ScrollToTop from "./ScrollToTop";
@@ -15,9 +15,11 @@ import { SignUpPage } from "../pages/SignUpPage";
 import { SignInPage } from "../pages/SignInPage";
 import ProtectedRoute from "./ProtectedRoute";
 import { ReservationsPage } from "../pages/ReservationsPage";
-import ReservationDetails from "../ReservationsComponents/reservationDetails";
+import SelfGuidedReservationDetails from "../group-tours/reservationsComponents/DetailsSelf-GuidedTour";
+import ReservationDetails from "../group-tours/reservationsComponents/DetailsGuidedTour";
 import ReprogramPage from "../pages/ReprogramPage";
 import ConfirmEmailPage from "../pages/ConfirmEmailPage";
+import UbicacionInstitucion from "../ubicacion/UbicacionInstitucion";
 
 // 1. Creamos el contenedor Layout que encierra el Header, la sección central y el Footer
 const MainLayout = () => {
@@ -71,6 +73,11 @@ export const Rutas = () => {
           <Route path="/reservations" element={<ReservationsPage />} />
           <Route path="/reservations/:id" element={<ReservationDetails />} />
           <Route
+            path="/reservations/:id/self-guided"
+            element={<SelfGuidedReservationDetails />}
+          />
+
+          <Route
             path="/reservations/:id/reprogram"
             element={<ReprogramPage />}
           />
@@ -79,6 +86,7 @@ export const Rutas = () => {
             path="/confirmar-visita-grupal"
             element={<ConfirmarVisitaGrupalPage />}
           />
+          <Route path="/test-ubicacion" element={<UbicacionInstitucion />} />
         </Route>
 
         {/* 3. Dejamos la ruta de error 404 afuera para que NO renderice el Layout */}
